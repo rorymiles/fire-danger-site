@@ -11,14 +11,14 @@ header{background:#4a4f55;color:#fff;padding:12px 18px;display:flex;justify-cont
 header h1{margin:0;font-size:19px}header span{font-size:13px}
 #app{display:flex;height:calc(100vh - 46px);min-height:560px}
 #side{width:310px;padding:12px 14px;overflow-y:auto;border-right:1px solid #ccc;background:#fafafa}
-#mapwrap{flex:1;position:relative;background:#e6edf2;min-width:300px}
+#mapwrap{flex:1;position:relative;background:#cddde8;min-width:300px}
 canvas{display:block;width:100%;height:100%}
 h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#555;margin:14px 0 6px}
 h2:first-child{margin-top:0}
 .row{display:flex;gap:6px;flex-wrap:wrap}
 button,select,input[type=search]{font:inherit}
-#layers{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-#layers button{min-width:0;font-size:11px;padding:7px 1px}
+#layers{display:block}.plab{font-size:11px;color:#666;margin:2px 0 3px}.srcsw{display:flex;margin-bottom:8px}.srcsw button{flex:1;border-radius:0;margin-left:-1px}.srcsw button:first-child{border-radius:4px 0 0 4px;margin-left:0}.srcsw button:last-child{border-radius:0 4px 4px 0}.idxrow{display:grid;gap:4px}
+#layers button{min-width:0;font-size:12px;padding:7px 1px}
 #layers .gap{visibility:hidden}
 #layers button.off{opacity:.45;cursor:not-allowed;border-style:dashed;background:#f1f1f1;color:#555}
 .seg button{flex:1;padding:7px 4px;border:1px solid #9aa5ad;background:#fff;cursor:pointer}
@@ -113,7 +113,7 @@ header{flex:none}
 <select id="region"></select>
 <input type="search" id="search" list="plist" placeholder="Search place…" style="width:100%;margin-top:6px;padding:6px"><datalist id="plist"></datalist>
 <div class="row" style="margin-top:12px"><button class="btn" id="save">Save view as PNG</button></div>
-<p class="small" style="margin-top:14px">Developed and implemented by Rory Hadden, University of Edinburgh. Prototype – not for operational use. SFDRS v0.1.0. Data: ECMWF IFS 00 UTC open data (CC BY 4.0), Met Office UKV 2 km forecast (CC BY-SA 4.0; contains Met Office data), EFFIS and ERA5-Land (Copernicus Climate Change Service). FFMC and ISI at 12 UTC (Van Wagner 1987); GSI 28-day mean and daily iGSI (NFDRS v4 with a Scottish VPD brake). GSI and iGSI classes use the thresholds calibrated on Scottish summer fires (GSI ≤ 0.6 / ≤ 0.5; iGSI = 0 / ≤ 0.5); they showed no skill in spring. Values are for ~9 km grid cells; classes are draft Scottish bands. EFFIS rows (when shown) are EFFIS's own values re-classed with the same Scottish bands. Stars mark fire locations (hindcast).</p>
+<p class="small" style="margin-top:14px">Developed and implemented by Rory Hadden, University of Edinburgh. Prototype – not for operational use. SFDRS v0.1.0. Data: ECMWF IFS 00 UTC open data (CC BY 4.0), Met Office UKV 2 km forecast (CC BY-SA 4.0; contains Met Office data), EFFIS and ERA5-Land (Copernicus Climate Change Service). FFMC and ISI at 12 UTC (Van Wagner 1987); GSI 28-day mean and daily iGSI (NFDRS v4 with a Scottish VPD brake). GSI and iGSI classes use the thresholds calibrated on Scottish summer fires (GSI ≤ 0.6 / ≤ 0.5; iGSI = 0 / ≤ 0.5); they showed no skill in spring. UKV layers are for 2 km cells; ECMWF and EFFIS layers are for 0.1° cells (about 9 km) shown on the 2 km grid. Classes are draft Scottish bands. EFFIS rows (when shown) are EFFIS's own values re-classed with the same Scottish bands. Stars mark fire locations (hindcast).</p>
 </div>
 </div>
 <div id="mapwrap"><canvas id="cv"></canvas><div id="hdr2"></div>
@@ -169,7 +169,7 @@ function draw(){
  dpr=window.devicePixelRatio||1;const r=cv.getBoundingClientRect();W=r.width;H=r.height;
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
- ctx.fillStyle="#e6edf2";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#cddde8";ctx.fillRect(0,0,W,H);
  // land
  if(D.outline.length){ctx.beginPath();D.outline.forEach(ring=>{ring.forEach((p,i)=>{const x=toX(p[0]),y=toY(p[1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath()});ctx.fillStyle="#f7f7f5";ctx.fill()}
  // cells, clipped to the land outline so coastal cells do not spill into the sea
@@ -226,21 +226,25 @@ function draw(){
 }
 // ---- UI build
 function build(){
- // layers are laid out as a grid: one row per source (ECMWF / UKV / EFFIS), one column per index (FFMC / ISI / GSI)
+ // layers: pick the source (UKV 2 km / ECMWF / EFFIS), then the index; switching source keeps the index
  $("layers").innerHTML="";
- const rows=[UK,LAYERS.slice(),EXTRA.filter(L=>L[0]!=="u")].filter(r=>r.length);
  const OFF=D.off||{};
+ const SRC=[UK,LAYERS.slice(),EXTRA.filter(L=>L[0]!=="u")].filter(r=>r.length)
+   .map(ls=>[LB(ls[0]).replace(baseOf(ls[0]),"").trim()||"ECMWF",ls]);
  const BASES=["FFMC","ISI","DMC","DC","GSI","iGSI"].filter(b=>ALL.some(x=>baseOf(x)===b)||OFF[b]);
- $("layers").style.gridTemplateColumns="repeat("+BASES.length+",1fr)";
- rows.forEach(r=>BASES.forEach(base=>{const L=r.find(x=>baseOf(x)===base);
-  const b=document.createElement("button");
-  if(!L){b.disabled=true;
-   const ri=rows.indexOf(r);
-   if(OFF[base]&&ri<2){const pre=LB(r[0]).replace(baseOf(r[0]),"").trim();
-    b.textContent=(pre?pre+" ":"")+base;b.className="off";b.title=OFF[base];b.setAttribute("aria-label",b.textContent+": "+OFF[base])}
-   else b.className="gap";
-   $("layers").appendChild(b);return}
-  b.textContent=LB(L);b.className=L===layer?"on":"";b.onclick=()=>{layer=L;build();draw();strip()};$("layers").appendChild(b)}));
+ const cur=SRC.find(s=>s[1].includes(layer))||SRC[0];
+ const lab=t=>{const p=document.createElement("div");p.className="plab";p.textContent=t;return p};
+ const sw=document.createElement("div");sw.className="srcsw";
+ SRC.forEach(([nm,ls])=>{const b=document.createElement("button");b.textContent=nm==="UKV"?"UKV 2 km":nm;b.className=ls===cur[1]?"on":"";
+  b.setAttribute("aria-pressed",ls===cur[1]);
+  b.onclick=()=>{const base=baseOf(layer);layer=ls.find(x=>baseOf(x)===base)||ls[0];build();draw();strip()};sw.appendChild(b)});
+ const ix=document.createElement("div");ix.className="idxrow";ix.style.gridTemplateColumns="repeat("+BASES.length+",1fr)";
+ BASES.forEach(base=>{const L=cur[1].find(x=>baseOf(x)===base);const b=document.createElement("button");b.textContent=base;
+  if(!L){b.disabled=true;b.className="off";b.title=(OFF[base]&&cur[1]!==SRC[SRC.length-1][1])?OFF[base]:"Not available from "+cur[0];
+   b.setAttribute("aria-label",base+": "+b.title)}
+  else{b.className=L===layer?"on":"";b.setAttribute("aria-pressed",L===layer);b.onclick=()=>{layer=L;build();draw();strip()}}
+  ix.appendChild(b)});
+ $("layers").append(lab("Source"),sw,lab("Index"),ix);
  $("lname").textContent=D.names[layer];
  $("days").innerHTML="";D.dlabels.forEach((s,i)=>{const b=document.createElement("button");b.innerHTML=s.replace(" ","<br>");b.className=i===day?"on":"";b.onclick=()=>{day=i;build();draw();strip()};$("days").appendChild(b)});
  const lg=$("legend");lg.innerHTML="";const c=D.classes[layer];
